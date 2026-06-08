@@ -1,0 +1,272 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id          String   @id @default(uuid())
+  name        String
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users       User[]
+  departments Department[]
+  roles       Role[]
+  approvalFlows ApprovalFlow[]
+  approvalInstances ApprovalInstance[]
+  auditLogs   AuditLog[]
+
+  @@map("tenants")
+}
+
+model User {
+  id          String   @id @default(uuid())
+  tenantId    String
+  username    String
+  email       String
+  password    String
+  name        String
+  isSuperAdmin Boolean  @default(false)
+  status      String   @default("active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  userDepartments UserDepartment[]
+  userRoles   UserRole[]
+  createdByMe ApprovalInstance[] @relation("creator")
+  approvals   ApprovalRecord[]
+
+  @@unique([tenantId, username])
+  @@unique([tenantId, email])
+  @@map("users")
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  parentId    String?
+  managerId   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  parent      Department? @relation("DepartmentParent", fields: [parentId], references: [id])
+  children    Department[] @relation("DepartmentParent")
+  userDepartments UserDepartment[]
+  manager     User?    @relation(fields: [managerId], references: [id])
+
+  @@map("departments")
+}
+
+model UserDepartment {
+  id          String   @id @default(uuid())
+  userId      String
+  departmentId String
+  tenantId    String
+  isPrimary   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+  department  Department @relation(fields: [departmentId], references: [id])
+
+  @@unique([userId, departmentId])
+  @@map("user_departments")
+}
+
+model Role {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  userRoles   UserRole[]
+  rolePermissions RolePermission[]
+  departmentRoles DepartmentRole[]
+
+  @@unique([tenantId, name])
+  @@map("roles")
+}
+
+model UserRole {
+  id          String   @id @default(uuid())
+  userId      String
+  roleId      String
+  tenantId    String
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id])
+  role        Role     @relation(fields: [roleId], references: [id])
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model DepartmentRole {
+  id            String   @id @default(uuid())
+  departmentId  String
+  roleId        String
+  tenantId      String
+  createdAt     DateTime @default(now())
+
+  department    Department @relation(fields: [departmentId], references: [id])
+  role          Role     @relation(fields: [roleId], references: [id])
+
+  @@unique([departmentId, roleId])
+  @@map("department_roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid())
+  code        String   @unique
+  name        String
+  type        String
+  module      String
+  description String?
+  createdAt   DateTime @default(now())
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  id            String   @id @default(uuid())
+  roleId        String
+  permissionId  String
+  createdAt     DateTime @default(now())
+
+  role          Role     @relation(fields: [roleId], references: [id])
+  permission    Permission @relation(fields: [permissionId], references: [id])
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model ApprovalFlow {
+  id          String   @id @default(uuid())
+  tenantId    String
+  name        String
+  code        String
+  description String?
+  status      String   @default("draft")
+  version     Int      @default(1)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  nodes       ApprovalFlowNode[]
+  instances   ApprovalInstance[]
+
+  @@unique([tenantId, code])
+  @@map("approval_flows")
+}
+
+model ApprovalFlowNode {
+  id          String   @id @default(uuid())
+  flowId      String
+  name        String
+  nodeOrder   Int
+  nodeType    String
+  approverType String
+  approverRoleId String?
+  approverUserId String?
+  departmentId String?
+  createdAt   DateTime @default(now())
+
+  flow        ApprovalFlow @relation(fields: [flowId], references: [id])
+
+  @@map("approval_flow_nodes")
+}
+
+model ApprovalInstance {
+  id          String   @id @default(uuid())
+  tenantId    String
+  flowId      String
+  flowVersion Int
+  title       String
+  businessType String
+  businessId  String
+  status      String   @default("pending")
+  currentNodeId String?
+  currentNodeOrder Int
+  creatorId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+  flow        ApprovalFlow @relation(fields: [flowId], references: [id])
+  creator     User     @relation("creator", fields: [creatorId], references: [id])
+  records     ApprovalRecord[]
+  nodeSnapshots ApprovalNodeSnapshot[]
+
+  @@map("approval_instances")
+}
+
+model ApprovalNodeSnapshot {
+  id          String   @id @default(uuid())
+  instanceId  String
+  nodeId      String
+  nodeName    String
+  nodeOrder   Int
+  nodeType    String
+  approverType String
+  approverRoleId String?
+  approverUserId String?
+  departmentId String?
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+
+  instance    ApprovalInstance @relation(fields: [instanceId], references: [id])
+
+  @@map("approval_node_snapshots")
+}
+
+model ApprovalRecord {
+  id          String   @id @default(uuid())
+  instanceId  String
+  nodeId      String
+  nodeSnapshotId String
+  approverId  String
+  action      String
+  comment     String?
+  createdAt   DateTime @default(now())
+
+  instance    ApprovalInstance @relation(fields: [instanceId], references: [id])
+  approver    User     @relation(fields: [approverId], references: [id])
+  nodeSnapshot ApprovalNodeSnapshot @relation(fields: [nodeSnapshotId], references: [id])
+
+  @@map("approval_records")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  tenantId    String
+  operatorId  String
+  operatorName String
+  operationType String
+  targetType  String
+  targetId    String
+  beforeData  Json?
+  afterData   Json?
+  ip          String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  tenant      Tenant   @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([operatorId, createdAt])
+  @@map("audit_logs")
+}
