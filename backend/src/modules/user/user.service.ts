@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException, ForbiddenException 
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
 import * as bcrypt from 'bcrypt';
+import { parsePagination } from '../../common/utils/pagination';
 
 @Injectable()
 export class UserService {
@@ -71,8 +72,8 @@ export class UserService {
   async findAll(query: any = {}) {
     const ctx = TenantContextHolder.getContext();
     const tenantId = ctx?.tenantId;
-    const { page = 1, pageSize = 10, keyword, departmentId } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize, keyword, departmentId } = query;
+    const pagination = parsePagination(page, pageSize);
 
     const where: any = { tenantId };
     
@@ -94,8 +95,8 @@ export class UserService {
       this.prisma.user.count({ where }),
       this.prisma.user.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         include: {
           userDepartments: {
             include: { department: true },
@@ -121,8 +122,8 @@ export class UserService {
         departments: user.userDepartments.map((ud: any) => ud.department),
         roles: user.userRoles.map((ur: any) => ur.role),
       })),
-      page,
-      pageSize,
+      page: pagination.page,
+      pageSize: pagination.pageSize,
     };
   }
 

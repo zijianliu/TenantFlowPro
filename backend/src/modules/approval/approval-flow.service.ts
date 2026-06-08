@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
+import { parsePagination } from '../../common/utils/pagination';
 
 @Injectable()
 export class ApprovalFlowService {
@@ -58,8 +59,8 @@ export class ApprovalFlowService {
   async findAll(query: any = {}) {
     const ctx = TenantContextHolder.getContext();
     const tenantId = ctx?.tenantId;
-    const { page = 1, pageSize = 10, keyword, status } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize, keyword, status } = query;
+    const pagination = parsePagination(page, pageSize);
 
     const where: any = { tenantId };
     if (keyword) {
@@ -76,8 +77,8 @@ export class ApprovalFlowService {
       this.prisma.approvalFlow.count({ where }),
       this.prisma.approvalFlow.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         include: {
           nodes: {
             orderBy: { nodeOrder: 'asc' },
@@ -87,7 +88,7 @@ export class ApprovalFlowService {
       }),
     ]);
 
-    return { total, list, page, pageSize };
+    return { total, list, page: pagination.page, pageSize: pagination.pageSize };
   }
 
   async findOne(id: string) {

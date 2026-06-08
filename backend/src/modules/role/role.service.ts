@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
+import { parsePagination } from '../../common/utils/pagination';
 
 @Injectable()
 export class RoleService {
@@ -45,8 +46,8 @@ export class RoleService {
   async findAll(query: any = {}) {
     const ctx = TenantContextHolder.getContext();
     const tenantId = ctx?.tenantId;
-    const { page = 1, pageSize = 100, keyword } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize, keyword } = query;
+    const pagination = parsePagination(page, pageSize, { defaultPageSize: 100 });
 
     const where: any = { tenantId };
     if (keyword) {
@@ -57,8 +58,8 @@ export class RoleService {
       this.prisma.role.count({ where }),
       this.prisma.role.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         include: {
           rolePermissions: {
             include: { permission: true },
@@ -71,7 +72,7 @@ export class RoleService {
       }),
     ]);
 
-    return { total, list, page, pageSize };
+    return { total, list, page: pagination.page, pageSize: pagination.pageSize };
   }
 
   async findOne(id: string) {

@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException, ForbiddenException 
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
 import { ApprovalFlowService } from './approval-flow.service';
+import { parsePagination } from '../../common/utils/pagination';
 
 export enum ApprovalStatus {
   PENDING = 'pending',
@@ -389,8 +390,8 @@ export class ApprovalInstanceService {
     const ctx = TenantContextHolder.getContext();
     const userId = ctx?.userId;
     const tenantId = ctx?.tenantId;
-    const { page = 1, pageSize = 10, status } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize, status } = query;
+    const pagination = parsePagination(page, pageSize);
 
     const where: any = { creatorId: userId, tenantId };
     if (status) {
@@ -401,8 +402,8 @@ export class ApprovalInstanceService {
       this.prisma.approvalInstance.count({ where }),
       this.prisma.approvalInstance.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         include: {
           flow: true,
           creator: {
@@ -416,15 +417,15 @@ export class ApprovalInstanceService {
       }),
     ]);
 
-    return { total, list, page, pageSize };
+    return { total, list, page: pagination.page, pageSize: pagination.pageSize };
   }
 
   async getMyTodo(query: any = {}) {
     const ctx = TenantContextHolder.getContext();
     const userId = ctx?.userId;
     const tenantId = ctx?.tenantId;
-    const { page = 1, pageSize = 10 } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize } = query;
+    const pagination = parsePagination(page, pageSize);
 
     const userRoles = await this.prisma.userRole.findMany({
       where: { userId, tenantId },
@@ -457,8 +458,8 @@ export class ApprovalInstanceService {
       this.prisma.approvalInstance.count({ where }),
       this.prisma.approvalInstance.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         include: {
           flow: true,
           creator: {
@@ -472,7 +473,7 @@ export class ApprovalInstanceService {
       }),
     ]);
 
-    return { total, list, page, pageSize };
+    return { total, list, page: pagination.page, pageSize: pagination.pageSize };
   }
 
   async findOne(id: string) {
@@ -510,8 +511,8 @@ export class ApprovalInstanceService {
   async findAll(query: any = {}) {
     const ctx = TenantContextHolder.getContext();
     const tenantId = ctx?.tenantId;
-    const { page = 1, pageSize = 10, status, flowId } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize, status, flowId } = query;
+    const pagination = parsePagination(page, pageSize);
 
     const where: any = { tenantId };
     if (status) where.status = status;
@@ -521,8 +522,8 @@ export class ApprovalInstanceService {
       this.prisma.approvalInstance.count({ where }),
       this.prisma.approvalInstance.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         include: {
           flow: true,
           creator: {
@@ -533,6 +534,6 @@ export class ApprovalInstanceService {
       }),
     ]);
 
-    return { total, list, page, pageSize };
+    return { total, list, page: pagination.page, pageSize: pagination.pageSize };
   }
 }

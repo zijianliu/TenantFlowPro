@@ -1,6 +1,7 @@
 import { Injectable, ForbiddenException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
+import { parsePagination } from '../../common/utils/pagination';
 
 @Injectable()
 export class AuditService {
@@ -8,8 +9,8 @@ export class AuditService {
 
   async findAll(query: any = {}) {
     const ctx = TenantContextHolder.getContext();
-    const { page = 1, pageSize = 20, operationType, targetType, operatorId, keyword, startTime, endTime } = query;
-    const skip = (page - 1) * pageSize;
+    const { page, pageSize, operationType, targetType, operatorId, keyword, startTime, endTime } = query;
+    const pagination = parsePagination(page, pageSize, { defaultPageSize: 20 });
 
     const where: any = {};
     
@@ -39,13 +40,13 @@ export class AuditService {
       this.prisma.auditLog.count({ where }),
       this.prisma.auditLog.findMany({
         where,
-        skip,
-        take: pageSize,
+        skip: pagination.skip,
+        take: pagination.take,
         orderBy: { createdAt: 'desc' },
       }),
     ]);
 
-    return { total, list, page, pageSize };
+    return { total, list, page: pagination.page, pageSize: pagination.pageSize };
   }
 
   async findOne(id: string) {

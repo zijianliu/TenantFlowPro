@@ -2,6 +2,7 @@ import { Injectable, BadRequestException, NotFoundException, ForbiddenException 
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
 import * as bcrypt from 'bcrypt';
+import { parsePagination } from '../../common/utils/pagination';
 
 @Injectable()
 export class TenantService {
@@ -69,8 +70,8 @@ export class TenantService {
     const ctx = TenantContextHolder.getContext();
     
     if (ctx?.isSuperAdmin) {
-      const { page = 1, pageSize = 10, keyword } = query;
-      const skip = (page - 1) * pageSize;
+      const { page, pageSize, keyword } = query;
+      const pagination = parsePagination(page, pageSize);
       
       const where: any = {};
       if (keyword) {
@@ -81,13 +82,13 @@ export class TenantService {
         this.prisma.tenant.count({ where }),
         this.prisma.tenant.findMany({
           where,
-          skip,
-          take: pageSize,
+          skip: pagination.skip,
+          take: pagination.take,
           orderBy: { createdAt: 'desc' },
         }),
       ]);
 
-      return { total, list, page, pageSize };
+      return { total, list, page: pagination.page, pageSize: pagination.pageSize };
     } else {
       const tenant = await this.prisma.tenant.findUnique({
         where: { id: ctx?.tenantId },
