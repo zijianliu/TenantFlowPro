@@ -12,13 +12,13 @@ import {
   AppstoreOutlined,
   BellOutlined,
 } from '@ant-design/icons';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import { useAuthStore } from '@/store/auth';
 import { getMyTodo } from '@/api/approval';
 
 const { Header, Sider, Content } = Layout;
 
-const MainLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
+const MainLayout: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, logout } = useAuthStore();
@@ -183,7 +183,7 @@ const MainLayout: React.FC<{ children?: React.ReactNode }> = ({ children }) => {
             minHeight: 'calc(100vh - 64px - 48px)',
           }}
         >
-          {children}
+          <Outlet />
         </Content>
       </Layout>
     </Layout>
