@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, BadRequestException, NotFoundException, ForbiddenException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../common/prisma/prisma.service';
 import { TenantContextHolder } from '../../common/context/tenant-context';
 import * as bcrypt from 'bcrypt';
@@ -138,7 +138,7 @@ export class TenantService {
 
   async remove(id: string) {
     const ctx = TenantContextHolder.getContext();
-    
+
     if (!ctx?.isSuperAdmin) {
       throw new ForbiddenException('只有超级管理员可以删除租户');
     }
@@ -149,6 +149,25 @@ export class TenantService {
 
     if (!tenant) {
       throw new NotFoundException('租户不存在');
+    }
+
+    const [userCount, deptCount, roleCount, flowCount, instanceCount] = await Promise.all([
+      this.prisma.user.count({ where: { tenantId: id } }),
+      this.prisma.department.count({ where: { tenantId: id } }),
+      this.prisma.role.count({ where: { tenantId: id } }),
+      this.prisma.approvalFlow.count({ where: { tenantId: id } }),
+      this.prisma.approvalInstance.count({ where: { tenantId: id } }),
+    ]);
+
+    const totalRelations = userCount + deptCount + roleCount + flowCount + instanceCount;
+    if (totalRelations > 0) {
+      const details: string[] = [];
+      if (userCount > 0) details.push(`用户 ${userCount} 个`);
+      if (deptCount > 0) details.push(`部门 ${deptCount} 个`);
+      if (roleCount > 0) details.push(`角色 ${roleCount} 个`);
+      if (flowCount > 0) details.push(`审批流 ${flowCount} 个`);
+      if (instanceCount > 0) details.push(`审批实例 ${instanceCount} 个`);
+      throw new ConflictException(`该租户下存在关联数据（${details.join('、')}），无法删除`);
     }
 
     return this.prisma.tenant.delete({

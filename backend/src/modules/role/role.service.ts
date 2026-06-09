@@ -29,12 +29,18 @@ export class RoleService {
       });
 
       if (createRoleDto.permissionIds?.length > 0) {
-        for (const permissionId of createRoleDto.permissionIds) {
-          await prisma.rolePermission.create({
-            data: {
+        const validPerms = await prisma.permission.findMany({
+          where: { id: { in: createRoleDto.permissionIds } },
+          select: { id: true },
+        });
+        const validIds = [...new Set(validPerms.map(p => p.id))];
+        if (validIds.length > 0) {
+          await prisma.rolePermission.createMany({
+            data: validIds.map(pid => ({
               roleId: role.id,
-              permissionId,
-            },
+              permissionId: pid,
+            })),
+            skipDuplicates: true,
           });
         }
       }
@@ -134,12 +140,18 @@ export class RoleService {
           where: { roleId: id },
         });
 
-        for (const permissionId of updateRoleDto.permissionIds) {
-          await prisma.rolePermission.create({
-            data: {
+        const validPerms = await prisma.permission.findMany({
+          where: { id: { in: updateRoleDto.permissionIds } },
+          select: { id: true },
+        });
+        const validIds = [...new Set(validPerms.map(p => p.id))];
+        if (validIds.length > 0) {
+          await prisma.rolePermission.createMany({
+            data: validIds.map(pid => ({
               roleId: id,
-              permissionId,
-            },
+              permissionId: pid,
+            })),
+            skipDuplicates: true,
           });
         }
       }

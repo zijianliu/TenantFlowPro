@@ -191,9 +191,12 @@ const RolePage: React.FC = () => {
   ];
 
   const treeData = groupByModule(permissions);
+  const allPermissionIds = permissions.map((p: any) => p.id);
 
   const onCheck = (checkedKeys: any) => {
-    setCheckedPerms(checkedKeys);
+    const keys = Array.isArray(checkedKeys) ? checkedKeys : checkedKeys.checked || [];
+    const leafKeys = keys.filter((k: string) => allPermissionIds.includes(k));
+    setCheckedPerms(leafKeys);
   };
 
   return (

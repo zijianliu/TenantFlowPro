@@ -439,20 +439,54 @@ export class ApprovalInstanceService {
     });
     const managerDeptIds = managerDepts.map(d => d.id);
 
+    let deptStaffUserIds: string[] = [];
+    if (managerDeptIds.length > 0) {
+      const deptStaff = await this.prisma.userDepartment.findMany({
+        where: {
+          tenantId,
+          departmentId: { in: managerDeptIds },
+          isPrimary: true,
+        },
+        select: { userId: true },
+      });
+      deptStaffUserIds = deptStaff.map(ud => ud.userId);
+    }
+
     const where: any = {
       status: ApprovalStatus.APPROVING,
       tenantId,
-      nodeSnapshots: {
-        some: {
-          status: NodeStatus.APPROVING,
-          OR: [
-            { approverType: 'user', approverUserId: userId },
-            { approverType: 'role', approverRoleId: { in: roleIds } },
-            { approverType: 'department_manager', departmentId: { in: managerDeptIds } },
+      OR: [
+        {
+          nodeSnapshots: {
+            some: {
+              status: NodeStatus.APPROVING,
+              OR: [
+                { approverType: 'user', approverUserId: userId },
+                { approverType: 'role', approverRoleId: { in: roleIds } },
+                { approverType: 'department_manager', departmentId: { in: managerDeptIds } },
+              ],
+            },
+          },
+        },
+        {
+          AND: [
+            { creatorId: { in: deptStaffUserIds } },
+            {
+              nodeSnapshots: {
+                some: {
+                  status: NodeStatus.APPROVING,
+                  approverType: 'applicant_department_manager',
+                },
+              },
+            },
           ],
         },
-      },
+      ],
     };
+
+    if (deptStaffUserIds.length === 0) {
+      where.OR = where.OR.slice(0, 1);
+    }
 
     const [total, list] = await Promise.all([
       this.prisma.approvalInstance.count({ where }),

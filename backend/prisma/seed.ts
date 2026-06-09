@@ -212,6 +212,46 @@ async function main() {
     });
   }
 
+  const staffPermCodes = ['approval:apply', 'approval:my:apply'];
+  for (const code of staffPermCodes) {
+    const perm = allPermissions.find(p => p.code === code);
+    if (perm) {
+      await prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: staffRole.id,
+            permissionId: perm.id,
+          },
+        },
+        update: {},
+        create: {
+          roleId: staffRole.id,
+          permissionId: perm.id,
+        },
+      });
+    }
+  }
+
+  const managerPermCodes = ['approval:approve', 'approval:my:todo', 'approval:my:apply', 'approval:apply'];
+  for (const code of managerPermCodes) {
+    const perm = allPermissions.find(p => p.code === code);
+    if (perm) {
+      await prisma.rolePermission.upsert({
+        where: {
+          roleId_permissionId: {
+            roleId: managerRole.id,
+            permissionId: perm.id,
+          },
+        },
+        update: {},
+        create: {
+          roleId: managerRole.id,
+          permissionId: perm.id,
+        },
+      });
+    }
+  }
+
   await prisma.userRole.upsert({
     where: {
       userId_roleId: {
@@ -279,6 +319,11 @@ async function main() {
 
   await prisma.department.update({
     where: { id: techDept.id },
+    data: { managerId: techManager.id },
+  });
+
+  await prisma.department.update({
+    where: { id: frontendDept.id },
     data: { managerId: techManager.id },
   });
 
